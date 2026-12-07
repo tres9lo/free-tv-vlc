@@ -27,9 +27,9 @@ PORT="8765"
 # One script, three platforms. Detect once here and set every path the rest of
 # the script needs, so the Linux / macOS / Windows install paths below do not
 # have to guess where files go.
-PLATFORM="$(uname -s 2>/dev/null || echo Windows)"
+PLATFORM="${FREE_TV_PLATFORM:-$(uname -s 2>/dev/null || echo Windows)}"
 case "$PLATFORM" in
-    Linux*)
+    Linux*|linux)
         PLATFORM="linux"
         VLC_SD_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/vlc/lua/sd"
         APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -38,7 +38,7 @@ case "$PLATFORM" in
         DESKTOP_FILE="$APP_DIR/free-tv.desktop"
         LOCAL_VLC_DESKTOP="$APP_DIR/vlc.desktop"
         ;;
-    Darwin*)
+    Darwin*|macos)
         PLATFORM="macos"
         VLC_SD_DIR="$HOME/Library/Application Support/org.videolan.vlc/lua/sd"
         APP_DIR="$HOME/Applications"
@@ -47,7 +47,7 @@ case "$PLATFORM" in
         DESKTOP_FILE="$APP_DIR/Free TV.app"
         LOCAL_VLC_DESKTOP=""
         ;;
-    *)
+    MINGW*|MSYS*|CYGWIN*|Windows*|windows|*)
         PLATFORM="windows"
         VLC_SD_DIR="${APPDATA:-$HOME/AppData/Roaming}/vlc/lua/sd"
         APP_DIR="${APPDATA:-$HOME/AppData/Roaming}/Microsoft/Windows/Start Menu/Programs"
@@ -486,8 +486,13 @@ install_windows() {
         cp "$SCRIPT_DIR/server.py" "$SERVER_FILE"
         say "Installed the Free TV web page into $FREE_TV_DIR"
 
-        # Small launcher so the page works without a console window.
-        printf '@echo off\r\nstart "" "http://%s:%s/"\r\n' "$HOST" "$PORT" > "$APP_DIR/Free TV.bat"
+        # Small launcher: start the page server if it is not already up, then
+        # open the page. A second server instance just fails to bind and exits.
+        {
+            printf '@echo off\r\n'
+            printf 'if exist "%s" start "" /min pythonw "%s"\r\n' "$SERVER_FILE" "$SERVER_FILE"
+            printf 'start "" "http://%s:%s/"\r\n' "$HOST" "$PORT"
+        } > "$APP_DIR/Free TV.bat"
         say "Created launcher: $APP_DIR/Free TV.bat"
     fi
 
@@ -497,7 +502,7 @@ install_windows() {
     say "Done."
     say "  1. Restart VLC."
     say "  2. VLC: Playlist → Internet → Free TV"
-    say "  3. Start menu → 'Free TV' opens the web page (run server.py in $FREE_TV_DIR first)."
+    say "  3. Start menu → 'Free TV' opens the web page (needs Python for the local server)."
     say "  4. PotPlayer: run free-tv-potplayer-playlist.py, then open the .m3u8 playlist."
 }
 

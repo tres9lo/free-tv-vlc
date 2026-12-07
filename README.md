@@ -31,7 +31,8 @@ platform and sets up the matching things:
 
 Then restart VLC and open **Playlist → Internet → Free TV**.
 
-On Windows, run it from Git Bash (MSYS2) or WSL. On macOS, from Terminal.
+On Windows, run it from Git Bash (MSYS2) — under WSL the script sees Linux and
+installs the Linux setup instead. On macOS, run it from Terminal.
 
 To undo everything on Linux: `./install.sh --uninstall`.
 
