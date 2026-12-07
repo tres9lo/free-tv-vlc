@@ -23,6 +23,46 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOST="127.0.0.1"
 PORT="8765"
 
+# ---------------------------------------------------------------- platform --
+# One script, three platforms. Detect once here and set every path the rest of
+# the script needs, so the Linux / macOS / Windows install paths below do not
+# have to guess where files go.
+PLATFORM="$(uname -s 2>/dev/null || echo Windows)"
+case "$PLATFORM" in
+    Linux*)
+        PLATFORM="linux"
+        VLC_SD_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/vlc/lua/sd"
+        APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        FREE_TV_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/free-tv"
+        VLC_SERVICE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/free-tv.service"
+        DESKTOP_FILE="$APP_DIR/free-tv.desktop"
+        LOCAL_VLC_DESKTOP="$APP_DIR/vlc.desktop"
+        ;;
+    Darwin*)
+        PLATFORM="macos"
+        VLC_SD_DIR="$HOME/Library/Application Support/org.videolan.vlc/lua/sd"
+        APP_DIR="$HOME/Applications"
+        FREE_TV_DIR="$HOME/Library/Application Support/free-tv"
+        VLC_SERVICE_FILE=""
+        DESKTOP_FILE="$APP_DIR/Free TV.app"
+        LOCAL_VLC_DESKTOP=""
+        ;;
+    *)
+        PLATFORM="windows"
+        VLC_SD_DIR="${APPDATA:-$HOME/AppData/Roaming}/vlc/lua/sd"
+        APP_DIR="${APPDATA:-$HOME/AppData/Roaming}/Microsoft/Windows/Start Menu/Programs"
+        FREE_TV_DIR="${LOCALAPPDATA:-$HOME/AppData/Local}/free-tv"
+        VLC_SERVICE_FILE=""
+        DESKTOP_FILE="$APP_DIR/Free TV.url"
+        LOCAL_VLC_DESKTOP=""
+        ;;
+esac
+
+PAGE_FILE="$FREE_TV_DIR/app.html"
+SERVER_FILE="$FREE_TV_DIR/server.py"
+ICON_FILE="$FREE_TV_DIR/free-tv-icon.png"
+POTPLAYER_PLAYLIST="$FREE_TV_DIR/free-tv-potplayer.m3u8"
+
 RED='\033[1;31m'
 GREEN='\033[1;32m'
 YELLOW='\033[1;33m'
@@ -41,11 +81,19 @@ is_installed() {
 check_vlc() {
     if command -v vlc >/dev/null 2>&1; then
         say "VLC found: $(command -v vlc)"
-    else
+        return 0
+    fi
+
+    if [ "$PLATFORM" = "linux" ]; then
         err "VLC was not found in your PATH."
         err "Install VLC first, then run this script again."
         exit 1
     fi
+
+    # macOS and Windows often do not put VLC on PATH; the extension only needs
+    # the lua/sd folder, so a missing binary is a warning, not a failure.
+    warn "VLC is not on your PATH."
+    warn "Install VLC first if you have not, then run this script again."
 }
 
 check_systemd_user() {
@@ -313,7 +361,155 @@ uninstall() {
     say "Uninstall complete. Restart VLC to clear the old extension."
 }
 
+install_linux() {
+    echo "Free TV installer — by tres9lo ($REPO_URL)"
+    echo
+
+    check_vlc
+    ensure_dirs
+    install_extension
+    install_free_tv_app
+    install_vlc_right_click
+    verify
+}
+
+install_macos() {
+    echo "Free TV installer (macOS) — by tres9lo ($REPO_URL)"
+    echo
+
+    check_vlc
+
+    local lua_src="$SCRIPT_DIR/freetv.lua"
+    local icon_src="$SCRIPT_DIR/free-tv-icon.png"
+
+    if [ ! -f "$lua_src" ]; then
+        err "freetv.lua not found next to this script ($SCRIPT_DIR)."
+        err "Download the whole repo: git clone $REPO_URL"
+        exit 1
+    fi
+
+    mkdir -p "$VLC_SD_DIR" "$FREE_TV_DIR" "$APP_DIR"
+    cp "$lua_src" "$VLC_SD_DIR/freetv.lua"
+    say "Installed freetv.lua into $VLC_SD_DIR"
+    if [ -f "$icon_src" ]; then
+        cp "$icon_src" "$VLC_SD_DIR/free-tv-icon.png"
+        say "Installed free-tv-icon.png into $VLC_SD_DIR"
+    else
+        warn "free-tv-icon.png not found; the VLC node will have no artwork."
+    fi
+
+    # Optional local web page (only when the repo ships one).
+    if [ -f "$SCRIPT_DIR/app.html" ] && [ -f "$SCRIPT_DIR/server.py" ]; then
+        cp "$SCRIPT_DIR/app.html" "$PAGE_FILE"
+        cp "$SCRIPT_DIR/server.py" "$SERVER_FILE"
+        chmod +x "$SERVER_FILE"
+        say "Installed the Free TV web page into $FREE_TV_DIR"
+
+        local bundle="$APP_DIR/Free TV.app"
+        mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+        cat > "$bundle/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Free TV</string>
+  <key>CFBundleDisplayName</key><string>Free TV</string>
+  <key>CFBundleIdentifier</key><string>io.github.tres9lo.freetv</string>
+  <key>CFBundleExecutable</key><string>Free TV</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+</dict>
+</plist>
+PLIST
+        cat > "$bundle/Contents/MacOS/Free TV" <<LAUNCH
+#!/bin/bash
+DIR="$FREE_TV_DIR"
+if [ -f "\$DIR/server.py" ] && command -v python3 >/dev/null 2>&1; then
+    if ! curl -fsS "http://$HOST:$PORT/api/health" >/dev/null 2>&1; then
+        ( cd "\$DIR" && nohup python3 server.py >/dev/null 2>&1 & )
+        sleep 2
+    fi
+fi
+open "http://$HOST:$PORT/"
+LAUNCH
+        chmod +x "$bundle/Contents/MacOS/Free TV"
+        [ -f "$icon_src" ] && cp "$icon_src" "$bundle/Contents/Resources/free-tv-icon.png"
+        say "Created Free TV.app in $APP_DIR"
+    else
+        warn "No local web page in this repo copy; VLC-only install."
+    fi
+
+    [ -f "$SCRIPT_DIR/free-tv-potplayer-playlist.py" ] && cp "$SCRIPT_DIR/free-tv-potplayer-playlist.py" "$FREE_TV_DIR/" 2>/dev/null || true
+
+    echo
+    say "Done."
+    say "  1. Restart VLC."
+    say "  2. VLC: Playlist → Internet → Free TV"
+    say "  3a. Launch 'Free TV' from Launchpad or ~/Applications for the web page."
+    say "  3b. PotPlayer: python3 $FREE_TV_DIR/free-tv-potplayer-playlist.py, then open the .m3u8"
+}
+
+install_windows() {
+    echo "Free TV installer (Windows) — by tres9lo ($REPO_URL)"
+    echo
+
+    check_vlc
+
+    local lua_src="$SCRIPT_DIR/freetv.lua"
+    local icon_src="$SCRIPT_DIR/free-tv-icon.png"
+
+    if [ ! -f "$lua_src" ]; then
+        err "freetv.lua not found next to this script ($SCRIPT_DIR)."
+        err "Download the whole repo and run install.sh from it."
+        exit 1
+    fi
+
+    mkdir -p "$VLC_SD_DIR" "$FREE_TV_DIR" "$APP_DIR"
+    cp "$lua_src" "$VLC_SD_DIR/freetv.lua"
+    say "Installed freetv.lua into $VLC_SD_DIR"
+    if [ -f "$icon_src" ]; then
+        cp "$icon_src" "$VLC_SD_DIR/free-tv-icon.png"
+        say "Installed free-tv-icon.png into $VLC_SD_DIR"
+    else
+        warn "free-tv-icon.png not found; the VLC node will have no artwork."
+    fi
+
+    # Start-menu shortcut to the local page.
+    {
+        echo '[InternetShortcut]'
+        echo "URL=http://$HOST:$PORT/"
+    } > "$DESKTOP_FILE"
+    say "Created Start-menu shortcut: $DESKTOP_FILE"
+
+    if [ -f "$SCRIPT_DIR/app.html" ] && [ -f "$SCRIPT_DIR/server.py" ]; then
+        cp "$SCRIPT_DIR/app.html" "$PAGE_FILE"
+        cp "$SCRIPT_DIR/server.py" "$SERVER_FILE"
+        say "Installed the Free TV web page into $FREE_TV_DIR"
+
+        # Small launcher so the page works without a console window.
+        printf '@echo off\r\nstart "" "http://%s:%s/"\r\n' "$HOST" "$PORT" > "$APP_DIR/Free TV.bat"
+        say "Created launcher: $APP_DIR/Free TV.bat"
+    fi
+
+    [ -f "$SCRIPT_DIR/free-tv-potplayer-playlist.py" ] && cp "$SCRIPT_DIR/free-tv-potplayer-playlist.py" "$FREE_TV_DIR/" 2>/dev/null || true
+
+    echo
+    say "Done."
+    say "  1. Restart VLC."
+    say "  2. VLC: Playlist → Internet → Free TV"
+    say "  3. Start menu → 'Free TV' opens the web page (run server.py in $FREE_TV_DIR first)."
+    say "  4. PotPlayer: run free-tv-potplayer-playlist.py, then open the .m3u8 playlist."
+}
+
 if [ "${1:-}" = "--uninstall" ]; then
+    if [ "$PLATFORM" != "linux" ]; then
+        err "--uninstall is only automated on Linux."
+        err "On macOS/Windows remove these files by hand:"
+        err "  $VLC_SD_DIR/freetv.lua"
+        err "  $VLC_SD_DIR/free-tv-icon.png"
+        err "  $DESKTOP_FILE"
+        exit 0
+    fi
     uninstall
     exit 0
 fi
@@ -323,12 +519,12 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
     exit 0
 fi
 
-echo "Free TV installer — by tres9lo ($REPO_URL)"
-echo
-
-check_vlc
-ensure_dirs
-install_extension
-install_free_tv_app
-install_vlc_right_click
-verify
+case "$PLATFORM" in
+    linux)   install_linux ;;
+    macos)   install_macos ;;
+    windows) install_windows ;;
+    *)
+        err "Unsupported platform: $PLATFORM"
+        exit 1
+        ;;
+esac
