@@ -91,16 +91,6 @@ Additional sizes are provided for other uses:
 Channel list: https://iptv-org.github.io/iptv/index.m3u (external, provided
 by the iptv-org project). The extension downloads it at runtime.
 
-## Author
-
-By **tres9lo** — https://github.com/tres9lo
-
-## License
-
-The extension code (`freetv.lua`, this README) is released under the MIT
-License. The icon artwork (`free-tv-icon*.png`) is released under the Creative
-Commons Attribution 4.0 International (CC BY 4.0) license.
-
 ## PotPlayer
 
 If you use PotPlayer instead of (or in addition to) VLC, there is a helper
@@ -128,10 +118,22 @@ Misterios**, **Pluto TV Misterios LatAm**, **Pluto TV Misterios Medicos**, and
 the thousands of channels around them — it is the full iptv-org list, not a
 small curated set.
 
-## Source list
+## Redirect probe
 
-Channel list: https://iptv-org.github.io/iptv/index.m3u (external, provided
-by the iptv-org project). The extension downloads it at runtime.
+`mdm_redirect_probe.py` is a small diagnostic that came out of debugging a
+download-manager bug (see
+[issue #2840](https://github.com/anefzaoui/misterdownloadmanager/issues/2840)).
+It follows a redirect chain twice — once forwarding `User-Agent`/`Accept` and
+once resetting them — and prints the identity the final endpoint received:
+
+```bash
+python3 mdm_redirect_probe.py
+
+# or against any redirecting URL you control:
+python3 mdm_redirect_probe.py --url "https://example.com/go/123"
+```
+
+Nothing here is needed to watch TV; it is a reference tool.
 
 ## Author
 
