@@ -74,6 +74,37 @@ warn() { printf "${YELLOW}⚠${NC} %s\n" "$1"; }
 info() { printf "${CYAN}→${NC} %s\n" "$1"; }
 err() { printf "${RED}✗${NC} %s\n" "$1" >&2; }
 
+# The page server loads the channel list before it binds the port, which takes a
+# few seconds. Poll it so the installer reports the real state instead of
+# claiming the page is up while the socket is still closed.
+page_ok() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS -m 2 "http://$HOST:$PORT/api/health" >/dev/null 2>&1
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 - "$HOST" "$PORT" >/dev/null 2>&1 <<'PY'
+import sys, urllib.request
+urllib.request.urlopen(
+    f"http://{sys.argv[1]}:{sys.argv[2]}/api/health", timeout=2
+).read()
+PY
+    else
+        return 1
+    fi
+}
+
+wait_for_page() {
+    local tries="${1:-20}"
+    local i=0
+    while [ "$i" -lt "$tries" ]; do
+        if page_ok; then
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+    return 1
+}
+
 is_installed() {
     [ -f "$VLC_SD_DIR/freetv.lua" ] && [ -f "$VLC_SD_DIR/free-tv-icon.png" ]
 }
@@ -201,7 +232,12 @@ EOF
         systemctl --user daemon-reload
         if systemctl --user is-enabled free-tv.service >/dev/null 2>&1; then
             systemctl --user restart free-tv.service || warn "Could not restart free-tv.service (maybe not logged in?)."
-            say "Enabled and started free-tv.service (Free TV page: http://$HOST:$PORT/)"
+            info "Waiting for the page server to start..."
+            if wait_for_page 25; then
+                say "Enabled and started free-tv.service (Free TV page: http://$HOST:$PORT/)"
+            else
+                warn "free-tv.service is enabled but the page is not answering yet — check: systemctl --user status free-tv.service"
+            fi
         else
             warn "systemd user service file written but not enabled — enable it with: systemctl --user enable --now free-tv.service"
         fi
@@ -321,7 +357,11 @@ EOF
         fi
 
         if check_systemd_user && [ -f "$VLC_SERVICE_FILE" ]; then
-            say "Background service: free-tv.service (http://$HOST:$PORT/)"
+            if wait_for_page 5; then
+                say "Background service: free-tv.service is answering at http://$HOST:$PORT/"
+            else
+                warn "Background service: free-tv.service is enabled but not answering yet (it may still be starting)."
+            fi
         fi
 
         echo
@@ -508,11 +548,11 @@ install_windows() {
 
 if [ "${1:-}" = "--uninstall" ]; then
     if [ "$PLATFORM" != "linux" ]; then
-        err "--uninstall is only automated on Linux."
-        err "On macOS/Windows remove these files by hand:"
-        err "  $VLC_SD_DIR/freetv.lua"
-        err "  $VLC_SD_DIR/free-tv-icon.png"
-        err "  $DESKTOP_FILE"
+        info "--uninstall is only automated on Linux."
+        info "On macOS/Windows remove these files by hand:"
+        info "  $VLC_SD_DIR/freetv.lua"
+        info "  $VLC_SD_DIR/free-tv-icon.png"
+        info "  $DESKTOP_FILE"
         exit 0
     fi
     uninstall
