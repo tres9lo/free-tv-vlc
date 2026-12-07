@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free TV · live channels</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c5cff'/%3E%3Cpath d='M8 9h8v6H8z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #080b12;
+    --panel: rgba(17, 23, 36, .82);
+    --panel-solid: #111724;
+    --line: rgba(255, 255, 255, .08);
+    --text: #e8edf7;
+    --muted: #8f9bb3;
+    --accent: #7c5cff;
+    --accent-2: #22d3ee;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1100px 520px at 8% -10%, rgba(124, 92, 255, .22), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(34, 211, 238, .12), transparent 55%),
+      var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 26px 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .mark {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center;
+    box-shadow: 0 8px 24px rgba(124, 92, 255, .35);
+  }
+  .mark svg { width: 21px; height: 21px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -.02em; font-weight: 650; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .spacer { flex: 1; }
+  .pill {
+    font-size: 12px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 12px; background: rgba(255, 255, 255, .03);
+    white-space: nowrap;
+  }
+  .pill b { color: var(--text); font-weight: 600; }
+  button {
+    font: inherit; color: var(--text); cursor: pointer;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 14px;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .16); }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), #6a4bff);
+    border-color: transparent; font-weight: 600;
+    box-shadow: 0 8px 20px rgba(124, 92, 255, .28);
+  }
+  button.primary:hover { filter: brightness(1.08); }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 4px 26px 12px; flex-wrap: wrap;
+  }
+  .search {
+    position: relative; flex: 1 1 320px; min-width: 240px;
+  }
+  .search svg {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    width: 17px; height: 17px; color: var(--muted);
+  }
+  .search input {
+    width: 100%; font: inherit; color: var(--text);
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 46px 12px 42px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .search input::placeholder { color: #6c7891; }
+  .search input:focus {
+    border-color: rgba(124, 92, 255, .65);
+    box-shadow: 0 0 0 4px rgba(124, 92, 255, .12);
+  }
+  .search .search-svg {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    width: 17px; height: 17px;
+    color: var(--muted); opacity: 1; transition: opacity .15s;
+  }
+  .search input:focus ~ .search-svg { opacity: .85; }
+  .search kbd {
+    position: absolute; right: 42px; top: 50%; transform: translateY(-50%);
+    font: 11px ui-monospace, monospace; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px;
+  }
+  .results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+    background: rgba(13, 18, 32, .98); border: 1px solid var(--line);
+    border-radius: 12px; padding: 6px; max-height: 380px; overflow: auto;
+    box-shadow: 0 14px 30px rgba(0,0,0,.5);
+    display: none; z-index: 50;
+  }
+  .results.show { display: block; }
+  .result-row {
+    display: flex; align-items: center; gap: 11px;
+    padding: 9px 11px; border-radius: 8px; cursor: pointer;
+    transition: background .12s;
+  }
+  .result-row:hover, .result-row.active { background: rgba(124, 92, 255, .16); }
+  .result-row.active { background: rgba(124, 92, 255, .20); box-shadow: inset 0 0 0 1px rgba(124, 92, 255, .35); }
+  .result-row .rlogo {
+    width: 30px; height: 30px; border-radius: 8px; flex: none; position: relative;
+    background: linear-gradient(135deg, rgba(124, 92, 255, .25), rgba(34, 211, 238, .18));
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #cbd5e1;
+    overflow: hidden;
+  }
+  .result-row .rlogo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .15s; }
+  .result-row .rlogo img.ok { opacity: 1; }
+  .result-row .rname { flex: 1; min-width: 0; }
+  .result-row .rt { font-size: 13.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .result-row .rm { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .result-row .rh { font-size: 11.5px; color: var(--muted); }
+  .result .match { background: rgba(124, 92, 255, .28); border-radius: 3px; padding: 0 2px; }
+  .empty-results {
+    padding: 14px 11px; color: var(--muted); font-size: 12.5px; text-align: center;
+  }
+  .result-row .pause-cancel {
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .result-row .rj {
+    font-size: 13px; gap: 6px; text-align: right;
+  }
+  select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; outline: none; cursor: pointer;
+    max-width: 190px;
+  }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 26px 14px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .03);
+    color: var(--muted); border-radius: 999px; padding: 7px 13px;
+    font-size: 12.5px; white-space: nowrap; cursor: pointer;
+    transition: all .15s;
+  }
+  .chip span { opacity: .6; margin-left: 5px; font-size: 11px; }
+  .chip:hover { color: var(--text); border-color: rgba(255, 255, 255, .18); }
+  .chip.on {
+    color: #fff; border-color: transparent;
+    background: linear-gradient(135deg, rgba(124, 92, 255, .95), rgba(106, 75, 255, .95));
+  }
+
+  .meta { padding: 0 26px 8px; font-size: 12px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .dot.stale { background: var(--warn); }
+
+  .banner {
+    margin: 0 26px 10px; padding: 10px 14px; border-radius: 10px;
+    background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .25);
+    color: #fde68a; font-size: 13px; display: none;
+  }
+  .banner.show { display: block; }
+
+  .listwrap {
+    flex: 1; margin: 0 18px 16px; overflow: auto;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    position: relative;
+  }
+  .listwrap::-webkit-scrollbar { width: 10px; }
+  .listwrap::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .12); border-radius: 999px;
+    border: 3px solid transparent; background-clip: padding-box;
+  }
+  #spacer { position: relative; width: 100%; }
+  .row {
+    position: absolute; left: 0; right: 0; height: 58px;
+    display: flex; align-items: center; gap: 13px;
+    padding: 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .035);
+  }
+  .row:hover { background: rgba(255, 255, 255, .04); }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px; flex: none; position: relative;
+    background: linear-gradient(135deg, rgba(124, 92, 255, .25), rgba(34, 211, 238, .18));
+    display: grid; place-items: center; overflow: hidden;
+    font-size: 12px; font-weight: 700; color: #cbd5e1;
+  }
+  .logo img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; padding: 4px; box-sizing: border-box;
+    background: #0d1220; opacity: 0; transition: opacity .18s ease;
+  }
+  .logo img.ok { opacity: 1; }
+  .name { flex: 1; min-width: 0; }
+  .name .t {
+    font-size: 14px; font-weight: 550; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .name .m { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .row .actions { display: flex; gap: 7px; opacity: .8; transition: opacity .15s; }
+  .row:hover .actions, .row:focus-within .actions { opacity: 1; }
+  .iconbtn {
+    padding: 7px 9px; border-radius: 9px; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .iconbtn.play { color: #fff; background: rgba(124, 92, 255, .9); border-color: transparent; font-weight: 600; }
+  .iconbtn.play:hover { background: #6d4dff; }
+  .iconbtn svg { width: 13px; height: 13px; }
+
+  .empty { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 14px; text-align: center; padding: 30px; }
+  .skeleton .row { opacity: .55; }
+  .sk {
+    background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.10), rgba(255,255,255,.05));
+    background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
+    background: #1b2334; border: 1px solid var(--line); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+    opacity: 0; pointer-events: none; transition: all .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 720px) {
+    header, .toolbar, .chips, .meta { padding-left: 14px; padding-right: 14px; }
+    .pill.hide-sm { display: none; }
+    h1 { font-size: 17px; }
+    .search kbd { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <img src="free-tv-icon.png" alt="" onerror="this.style.display='none'" style="width:38px;height:38px;border-radius:11px;object-fit:contain;backdrop-filter:blur(2px)">
+    </div>
+    <div>
+      <h1>Free TV</h1>
+      <div class="sub">Thousands of live channels, straight into VLC · By tres9lo (github.com/tres9lo)</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="pill" id="count">Loading…</div>
+  <button id="refresh" title="Download the full channel list again">Refresh</button>
+  <button class="primary" id="playall">Open all in VLC</button>
+</header>
+
+<div class="toolbar">
+  <div class="search">
+    <svg class="lsearch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search channels, groups or country codes…" autocomplete="off" spellcheck="false" aria-label="Search channels">
+    <kbd>/</kbd>
+    <svg class="search-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    <div class="results" id="results" role="listbox" aria-label="Search results"></div>
+  </div>
+  <select id="country" aria-label="Filter by country"><option value="">All countries</option></select>
+</div>
+
+<div class="chips" id="chips"></div>
+<div class="meta"><span class="dot" id="dot"></span><span id="meta">Fetching the complete channel list…</span></div>
+<div class="banner" id="banner"></div>
+
+<div class="listwrap" id="listwrap">
+  <div id="spacer"></div>
+  <div class="empty" id="empty" style="display:none">No channels match that filter.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const ROW_H = 58;
+  const $ = (id) => document.getElementById(id);
+  const wrap = $('listwrap'), spacer = $('spacer'), empty = $('empty');
+  const qInput = $('q'), countrySel = $('country'), chipsEl = $('chips');
+  const results = $('results');
+  const state = { all: [], filtered: [], group: '', country: '', q: '', fetchedAt: 0, stale: false };
+
+  const groups = new Map();
+  const countries = new Map();
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._hide);
+    t._hide = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function initials(name) {
+    const parts = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
+    return ((parts[0] || '?')[0] + (parts[1] || '')[0] || '').toUpperCase();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"'"]/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function highlightQuery(text, query) {
+    if (!query) return escapeHtml(text);
+    const lower = text.toLowerCase();
+    const q = query.toLowerCase();
+    let idx = lower.indexOf(q);
+    if (idx < 0) return escapeHtml(text);
+    const before = escapeHtml(text.slice(0, idx));
+    const match = escapeHtml(text.slice(idx, idx + q.length));
+    const after = escapeHtml(text.slice(idx + q.length));
+    return `${before}<span class="match">${match}</span>${after}`;
+  }
+
+  function applyFilters() {
+    const q = state.q.trim().toLowerCase();
+    const g = state.group, c = state.country;
+    state.filtered = state.all.filter((ch) => {
+      if (g && ch.g !== g) return false;
+      if (c && ch.c !== c) return false;
+      if (q && ch._s.indexOf(q) === -1) return false;
+      return true;
+    });
+    $('meta').textContent = state.filtered.length.toLocaleString() + ' of ' +
+      state.all.length.toLocaleString() + ' channels' +
+      (state.stale ? ' · showing last saved list' : '');
+    wrap.scrollTop = 0;
+    render();
+  }
+
+  function render() {
+    const total = state.filtered.length;
+    empty.style.display = total ? 'none' : 'grid';
+    if (!total) { spacer.style.height = '100%'; return; }
+    spacer.style.height = total * ROW_H + 'px';
+
+    const start = Math.max(0, Math.floor(wrap.scrollTop / ROW_H) - 6);
+    const end = Math.min(total, start + Math.ceil(wrap.clientHeight / ROW_H) + 12);
+    let html = '';
+    for (let i = start; i < end; i++) {
+      const ch = state.filtered[i];
+      const logo = ch.l
+        ? `<img src="${ch.l}" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">`
+        : '';
+      html += `<div class="row" style="top:${i * ROW_H}px" data-i="${i}">
+        <div class="logo"><span>${initials(ch.n)}</span>${logo}</div>
+        <div class="name"><div class="t">${escapeHtml(ch.n)}</div>
+          <div class="m">${escapeHtml(ch.g)}${ch.c ? ' · ' + ch.c.toUpperCase() : ''}</div></div>
+        <div class="actions">
+          <button class="iconbtn copyrow" data-copy="${i}" title="Copy stream link">Copy</button>
+          <button class="iconbtn play" data-play="${i}" title="Play in VLC">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play
+          </button>
+        </div>
+      </div>`;
+    }
+    spacer.innerHTML = html;
+  }
+
+  function buildChips() {
+    const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    chipsEl.innerHTML = `<div class="chip on" data-g="">All <span>${state.all.length.toLocaleString()}</span></div>` +
+      top.map(([g, n]) => `<div class="chip" data-g="${escapeHtml(g)}">${escapeHtml(g)} <span>${n.toLocaleString()}</span></div>`).join('');
+  }
+
+  function buildCountries() {
+    const opts = [...countries.entries()].sort((a, b) => b[1] - a[1])
+      .map(([c, n]) => `<option value="${c}">${c.toUpperCase()} · ${n}</option>`).join('');
+    countrySel.innerHTML = '<option value="">All countries</option>' + opts;
+  }
+
+  async function play(url, btn) {
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/play', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ url }) });
+      const j = await r.json();
+      toast(j.ok ? 'Opening in VLC…' : 'VLC could not open that channel');
+    } catch { toast('Play request failed'); }
+    setTimeout(() => { btn.disabled = false; }, 800);
+  }
+
+  spacer.addEventListener('click', async (e) => {
+    const p = e.target.closest('[data-play]'), c = e.target.closest('[data-copy]');
+    if (p) { const ch = state.filtered[+p.dataset.play]; play(ch.u, p); }
+    if (c) {
+      const ch = state.filtered[+c.dataset.copy];
+      try { await navigator.clipboard.writeText(ch.u); toast('Link copied'); }
+      catch { toast('Copy failed'); }
+    }
+  });
+
+  chipsEl.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    chipsEl.querySelectorAll('.chip').forEach((x) => x.classList.remove('on'));
+    chip.classList.add('on');
+    state.group = chip.dataset.g;
+    applyFilters();
+    syncUrl();
+  });
+
+  countrySel.addEventListener('change', () => {
+    state.country = countrySel.value;
+    applyFilters();
+    syncUrl();
+  });
+
+  let debounce;
+  qInput.addEventListener('input', () => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      state.q = qInput.value;
+      applyFilters();
+      syncUrl();
+    }, 90);
+  });
+
+  qInput.addEventListener('focus', () => {
+    const q = state.q.trim();
+    if (q) renderResults(q);
+    else results.classList.remove('show');
+  });
+
+  qInput.addEventListener('blur', () => {
+    results.classList.remove('show');
+  });
+
+  qInput.addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    if (q) {
+      renderResults(q);
+      results.classList.add('show');
+    } else {
+      results.classList.remove('show');
+      results.innerHTML = '';
+    }
+  });
+
+  function renderResults(query) {
+    const lower = query.toLowerCase();
+    let rows = [];
+    const fields = ['n', 'g', 'c'];
+    for (const ch of state.all) {
+      if (ch._s.indexOf(lower) === -1) continue;
+      let bestIdx = -1, bestField = 'n';
+      for (const f of fields) {
+        const text = ch[f] || '';
+        let idx = text.toLowerCase().indexOf(lower);
+        if (idx >= 0) {
+          if (bestIdx < 0 || text.length < ch[bestField].length) {
+            bestIdx = idx;
+            bestField = f;
+          }
+        }
+      }
+      if (bestIdx < 0) continue;
+      const bestText = ch[bestField] || '';
+      rows.push({ ch, bestIdx, bestField, bestText });
+    }
+    rows.sort((a, b) => {
+      if (a.ch[n] === undefined) return 0;
+      const lenA = a.ch.n.length, lenB = b.ch.n.length;
+      if (lenA !== lenB) return lenA - lenB;
+      return a.ch.n.localeCompare(b.ch.n);
+    });
+    const top = rows.slice(0, 50);
+    let html = '';
+    if (top.length === 0) {
+      html = '<div class="empty-results">No channels match that search.</div>';
+    } else {
+      html = top.map((r) => {
+        const ch = r.ch;
+        const logo = ch.l
+          ? `<img src="${ch.l}" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">`
+          : '';
+        const nameHtml = highlightQuery(ch.n, query);
+        const groupHtml = ch.g ? highlightQuery(ch.g, query) : '&nbsp;';
+        const countryHtml = ch.c ? highlightQuery(ch.c.toUpperCase(), query) : '&nbsp;';
+        return `<div class="result-row" role="option" data-i="${state.all.indexOf(ch)}">
+          <div class="rlogo"><span>${initials(ch.n)}</span>${logo}</div>
+          <div class="rname"><div class="rt">${nameHtml}</div><div class="rm">${groupHtml}</div></div>
+          <div class="rh">${countryHtml}</div>
+          <button class="iconbtn play" data-play-result="${state.all.indexOf(ch)}" title="Play in VLC">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play
+          </button>
+        </div>`;
+      }).join('');
+    }
+    results.innerHTML = html;
+    results.querySelectorAll('[data-play-result]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = +btn.dataset.playResult;
+        const ch = state.all[idx];
+        if (ch) play(ch.u, btn);
+      });
+    });
+  }
+
+  results.addEventListener('mousemove', (e) => {
+    const row = e.target.closest('.result-row');
+    results.querySelectorAll('.result-row').forEach((r) => r.classList.remove('active'));
+    if (row) row.classList.add('active');
+  });
+
+  results.addEventListener('click', (e) => {
+    const row = e.target.closest('.result-row');
+    if (!row) return;
+    const idx = +row.dataset.i;
+    const ch = state.all[idx];
+    if (!ch) return;
+    results.classList.remove('show');
+    qInput.value = ch.n;
+    state.q = ch.n;
+    qInput.blur();
+    applyFilters();
+    syncUrl();
+  });
+
+  chipsEl.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    chipsEl.querySelectorAll('.chip').forEach((x) => x.classList.remove('on'));
+    chip.classList.add('on');
+    state.group = chip.dataset.g;
+    applyFilters();
+    syncUrl();
+  });
+
+  countrySel.addEventListener('change', () => {
+    state.country = countrySel.value;
+    applyFilters();
+    syncUrl();
+  });
+
+  let debounce2;
+  function onQueryInput() {
+    clearTimeout(debounce2);
+    const v = qInput.value;
+    if (v.trim()) {
+      state.q = v;
+      applyFilters();
+      syncUrl();
+    } else {
+      state.q = '';
+      applyFilters();
+      syncUrl();
+    }
+  }
+
+  qInput.addEventListener('input', () => {
+    clearTimeout(debounce2);
+    debounce2 = setTimeout(onQueryInput, 90);
+  });
+
+  wrap.addEventListener('scroll', () => requestAnimationFrame(render), { passive: true });
+  window.addEventListener('resize', () => requestAnimationFrame(render));
+
+  function syncUrl() {
+    const p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    if (state.group) p.set('g', state.group);
+    if (state.country) p.set('c', state.country);
+    history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
+  }
+
+  function skeleton() {
+    let html = '';
+    for (let i = 0; i < 9; i++) {
+      html += `<div class="row" style="top:${i * ROW_H}px">
+        <div class="logo sk"></div>
+        <div class="name"><div class="sk" style="height:12px;width:${30 + i * 7}%"></div>
+        <div class="sk" style="height:9px;width:22%;margin-top:7px"></div></div>
+      </div>`;
+    }
+    spacer.innerHTML = html;
+  }
+
+  async function load() {
+    skeleton();
+    $('count').textContent = 'Loading…';
+    $('refresh').disabled = true;
+    try {
+      const r = await fetch('/api/channels', { cache: 'no-store' });
+      if (!r.ok) throw new Error((await r.json()).error || r.status);
+      const data = await r.json();
+      state.stale = !!data.stale;
+      state.fetchedAt = data.fetched_at;
+      // Server already de-duplicates by URL and drops dead/placeholder
+      // streams (empty, localhost placeholders, srt://, rtmp://, etc.).
+      let channels = data.channels;
+
+      $('count').innerHTML = `<b>${data.count.toLocaleString()}</b> channels`;
+      $('dot').classList.toggle('stale', state.stale);
+      $('banner').classList.toggle('show', state.stale);
+      $('banner').textContent = state.stale
+        ? 'Could not reach GitHub just now — showing the last saved list. Press Refresh to retry.'
+        : '';
+
+      state.all = channels.map((ch) => ({ ...ch, _s: (ch.n + ' ' + ch.g + ' ' + ch.c).toLowerCase() }));
+      groups.clear(); countries.clear();
+      state.all.forEach((ch) => {
+        groups.set(ch.g, (groups.get(ch.g) || 0) + 1);
+        if (ch.c && ch.c.length === 2) countries.set(ch.c, (countries.get(ch.c) || 0) + 1);
+      });
+      const params = new URLSearchParams(location.search);
+      state.q = params.get('q') || '';
+      state.group = params.get('g') || '';
+      state.country = params.get('c') || '';
+      qInput.value = state.q;
+      buildCountries();
+      if (state.country) countrySel.value = state.country;
+      buildChips();
+      chipsEl.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x.dataset.g === state.group));
+      applyFilters();
+    } catch (err) {
+      spacer.innerHTML = '';
+      $('count').textContent = 'Offline';
+      $('meta').textContent = 'Could not load the channel list.';
+      $('banner').classList.add('show');
+      $('banner').textContent = 'Error: ' + err.message + ' — check your connection, then press Refresh.';
+    } finally {
+      $('refresh').disabled = false;
+    }
+  }
+
+  $('refresh').addEventListener('click', load);
+  $('playall').addEventListener('click', async () => {
+    try {
+      const r = await fetch('/api/play-all', { method: 'POST' });
+      const j = await r.json();
+      toast(j.ok ? 'Opening the full list in VLC…' : 'Could not open the full list');
+    } catch { toast('Play request failed'); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== qInput && document.activeElement.tagName !== 'SELECT') {
+      e.preventDefault();
+      qInput.focus();
+      renderResults(state.q.trim());
+      results.classList.toggle('show', !!state.q.trim());
+    } else if (e.key === 'Escape' && document.activeElement === qInput) {
+      qInput.value = '';
+      state.q = '';
+      qInput.blur();
+      applyFilters();
+      syncUrl();
+    } else if (e.key === 'Escape' && document.activeElement.tagName !== 'SELECT') {
+      results.classList.remove('show');
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

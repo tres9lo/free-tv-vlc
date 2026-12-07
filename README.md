@@ -9,16 +9,69 @@ A small VLC Lua SD extension that loads the full live TV channel list from
 
 ## Install
 
-1. Copy `freetv.lua` and `free-tv-icon.png` into VLC's Lua SD directory:
+There are three ways to install this. Pick whichever is easiest for you —
+they all end up with the same thing inside VLC.
 
-   `~/.local/share/vlc/lua/sd/`   (Linux)
-   `%APPDATA%\vlc\lua\sd\`        (Windows)
-   `~/Library/Application Support/org.videolan.vlc/lua/sd/` (macOS)
+### Option 1 — one command (recommended)
 
-2. Restart VLC.
+```bash
+git clone https://github.com/tres9lo/free-tv-vlc
+cd free-tv-vlc
+./install.sh
+```
 
-3. Open **Playlist → Internet** (or the Services Discovery panel). "Free TV"
-   should appear as a service node. Open it to browse the channel list.
+The same `install.sh` works on **Linux, macOS and Windows**. It detects your
+platform and sets up the matching things:
+
+| Platform | What the script does for you |
+| --- | --- |
+| Linux | Installs the extension + icon, a **“Free TV” app-menu entry**, a **VLC right-click “Open Free TV channel browser” action**, the local web page + background service, and the PotPlayer playlist. No root needed. |
+| macOS | Installs the extension + icon and creates **Free TV.app** in `~/Applications` (Spotlight/Launchpad launchable). |
+| Windows | Installs the extension + icon, a **Start-menu “Free TV” shortcut**, and a launcher for the local page. |
+
+Then restart VLC and open **Playlist → Internet → Free TV**.
+
+On Windows, run it from Git Bash (MSYS2) or WSL. On macOS, from Terminal.
+
+To undo everything on Linux: `./install.sh --uninstall`.
+
+### Option 2 — copy two files (no script at all)
+
+The extension is self-contained. If you would rather not run a script, copy
+`freetv.lua` and `free-tv-icon.png` into VLC's Lua SD directory:
+
+| OS | Folder |
+| --- | --- |
+| Linux | `~/.local/share/vlc/lua/sd/` |
+| Windows | `%APPDATA%\vlc\lua\sd\` |
+| macOS | `~/Library/Application Support/org.videolan.vlc/lua/sd/` |
+
+Then restart VLC and open **Playlist → Internet** (or the Services Discovery
+panel). "Free TV" should appear as a service node; open it to browse the
+channel list.
+
+One-file option: copying only `freetv.lua` still works — you just lose the
+node artwork. A single `curl` is enough too:
+
+```bash
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/vlc/lua/sd"
+curl -fsSL -o "${XDG_DATA_HOME:-$HOME/.local/share}/vlc/lua/sd/freetv.lua" \
+  https://raw.githubusercontent.com/tres9lo/free-tv-vlc/main/freetv.lua
+```
+
+### Option 3 — PotPlayer / another player (no VLC needed)
+
+You do not have to use VLC. `free-tv-potplayer-playlist.py` builds one `.m3u8`
+playlist file that any player can open:
+
+```bash
+python3 free-tv-potplayer-playlist.py
+# writes ~/.local/share/free-tv/free-tv-potplayer.m3u8
+```
+
+Open that file in **PotPlayer** (Media → Open playlist), or in VLC, mpv, Kodi,
+MPC-HC, or a TV player that accepts M3U/M3U8. Details in the
+[PotPlayer](#potplayer) section below.
 
 ## Icon
 
