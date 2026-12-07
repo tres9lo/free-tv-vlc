@@ -47,5 +47,47 @@ The extension code (`freetv.lua`, this README) is released under the MIT
 License. The icon artwork (`free-tv-icon*.png`) is released under the Creative
 Commons Attribution 4.0 International (CC BY 4.0) license.
 
+## PotPlayer
+
+If you use PotPlayer instead of (or in addition to) VLC, there is a helper
+script that turns the same iptv-org list into a PotPlayer-friendly M3U8
+playlist with the same dead/dup filtering:
+
+    python3 free-tv-potplayer-playlist.py [output.m3u8]
+
+Default output: `~/.local/share/free-tv/free-tv-potplayer.m3u8`
+
+In PotPlayer:
+1. Media → Open playlist (or drag the `.m3u8` onto the PotPlayer window).
+2. Browse the list by category; click a channel to play.
+
+The script downloads the list fresh each run, keeps tvg-logo and group-title,
+and drops empty/localhost/example/pathologically-heavy/SRT/RTMP entries so the
+playlist is usable.
+
+Note: the playlist file is a static snapshot — refresh it when channels stop
+working (links rot). The Free TV web page and the VLC extension always fetch
+fresh, so they are usually more up to date.
+
+The playlist includes channels like **Misterios sin resolver**, **Pluto TV
+Misterios**, **Pluto TV Misterios LatAm**, **Pluto TV Misterios Medicos**, and
+the thousands of channels around them — it is the full iptv-org list, not a
+small curated set.
+
+## Source list
+
+Channel list: https://iptv-org.github.io/iptv/index.m3u (external, provided
+by the iptv-org project). The extension downloads it at runtime.
+
+## Author
+
+By **tres9lo** — https://github.com/tres9lo
+
+## License
+
+The extension code (`freetv.lua`, this README) is released under the MIT
+License. The icon artwork (`free-tv-icon*.png`) is released under the Creative
+Commons Attribution 4.0 International (CC BY 4.0) license.
+
 The channel list is not part of this project; see iptv-org's own license at
 https://github.com/iptv-org/iptv
